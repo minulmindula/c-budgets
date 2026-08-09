@@ -1,0 +1,165 @@
+// Prisma Schema for CBudgets Financial Application
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  CASH
+  BANK
+  CREDIT_CARD
+  SAVINGS
+  INVESTMENT
+  OTHER
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum BudgetPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum IncomeFrequency {
+  MONTHLY_SPECIFIC_DAY
+  MONTHLY_LAST_DAY
+  EVERY_4_WEEKS
+  BI_WEEKLY
+}
+
+model User {
+  id                String             @id @default(uuid())
+  firebaseUid       String             @unique @map("firebase_uid")
+  email             String             @unique
+  name              String
+  avatarUrl         String?            @map("avatar_url")
+  currency          String             @default("USD")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  accounts          Account[]
+  transactions      Transaction[]
+  budgets           Budget[]
+  categories        Category[]
+  incomeSources     IncomeSource[]
+  recurringExpenses RecurringExpense[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String             @id @default(uuid())
+  userId            String             @map("user_id")
+  name              String
+  type              AccountType        @default(BANK)
+  balance           Float              @default(0.0)
+  currency          String             @default("USD")
+  color             String?            @default("#4CAF50")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  incomeSources     IncomeSource[]
+  recurringExpenses RecurringExpense[]
+
+  @@map("accounts")
+}
+
+model Category {
+  id                String             @id @default(uuid())
+  userId            String?            @map("user_id")
+  name              String
+  icon              String             @default("category")
+  color             String             @default("#9E9E9E")
+  type              TransactionType    @default(EXPENSE)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  user              User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  budgets           Budget[]
+  recurringExpenses RecurringExpense[]
+
+  @@map("categories")
+}
+
+model IncomeSource {
+  id           String          @id @default(uuid())
+  userId       String          @map("user_id")
+  name         String
+  amount       Float
+  frequency    IncomeFrequency @default(MONTHLY_SPECIFIC_DAY)
+  paydayDay    Int?            @map("payday_day") // 1-31
+  accountId    String?         @map("account_id")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@map("income_sources")
+}
+
+model RecurringExpense {
+  id           String        @id @default(uuid())
+  userId       String        @map("user_id")
+  name         String
+  amount       Float
+  dueDate      Int           @map("due_date") // 1-31 (day of month)
+  categoryId   String        @map("category_id")
+  accountId    String?       @map("account_id")
+  autoPay      Boolean       @default(true) @map("auto_pay")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@map("recurring_expenses")
+}
+
+model Transaction {
+  id           String          @id @default(uuid())
+  userId       String          @map("user_id")
+  accountId    String          @map("account_id")
+  categoryId   String          @map("category_id")
+  amount       Float
+  type         TransactionType @default(EXPENSE)
+  isUnplanned  Boolean         @default(false) @map("is_unplanned")
+  date         DateTime        @default(now())
+  note         String?
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category     Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("transactions")
+}
+
+model Budget {
+  id           String       @id @default(uuid())
+  userId       String       @map("user_id")
+  categoryId   String       @map("category_id")
+  amountLimit  Float        @map("amount_limit")
+  period       BudgetPeriod @default(MONTHLY)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("budgets")
+}
