@@ -28,7 +28,7 @@ class AppTheme {
       bodyLarge: GoogleFonts.inter(color: textPrimary, fontSize: 16),
       bodyMedium: GoogleFonts.inter(color: textSecondary, fontSize: 14),
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: cardColor,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -36,6 +36,7 @@ class AppTheme {
         side: const BorderSide(color: Color(0xFF334155), width: 1),
       ),
     ),
+
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: cardColor,
       selectedItemColor: primaryColor,
