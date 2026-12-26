@@ -1,0 +1,16 @@
+.dart_tool
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache
+build/*
+!build/web
+.gradle
+android
+ios
+macos
+windows
+linux
+*.log
+.git
+.gitignore
+README.md

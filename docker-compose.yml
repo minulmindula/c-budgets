@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cbudgets-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cbudgets
+      POSTGRES_PASSWORD: cbudgets_dev_password
+      POSTGRES_DB: cbudgets
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres16_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U cbudgets -d cbudgets" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: cbudgets-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3:
+    image: localstack/localstack:3
+    container_name: cbudgets-s3
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+      DEFAULT_REGION: eu-west-2
+    ports:
+      - "4566:4566"
+    volumes:
+      - s3_data:/var/lib/localstack
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:4566/_localstack/health" ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cbudgets-api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+asyncpg://cbudgets:cbudgets_dev_password@postgres:5432/cbudgets
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT_URL: http://s3:4566
+      S3_PUBLIC_ENDPOINT_URL: http://localhost:4566
+      S3_BUCKET_NAME: cbudgets-private-uk
+      S3_ACCESS_KEY_ID: test
+      S3_SECRET_ACCESS_KEY: test
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cbudgets-worker
+    restart: unless-stopped
+    entrypoint: [ "python", "-m", "app.workers.runner" ]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+asyncpg://cbudgets:cbudgets_dev_password@postgres:5432/cbudgets
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT_URL: http://s3:4566
+      S3_PUBLIC_ENDPOINT_URL: http://localhost:4566
+      S3_BUCKET_NAME: cbudgets-private-uk
+      S3_ACCESS_KEY_ID: test
+      S3_SECRET_ACCESS_KEY: test
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+
+volumes:
+  postgres16_data:
+  redis_data:
+  s3_data:
